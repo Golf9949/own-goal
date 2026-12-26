@@ -44,12 +44,13 @@ const KI=[0,0,.7,0,0,.5,0,0,0,.4,0,.7,0,0,.8,0, 0,0,.7,0,0,.5,0,.4,0,.4,0,.7,0,.
 const ARP=[0,2,3,1,4,3,5,2,6,4,3,5,2,3,1,2], ARP2=[6,4,3,5,2,3,1,2,0,2,3,1,4,3,5,4];
 //            low tier..: fader opens between [from, to] tiers
 const FADE={taiko:[-1,0],pad:[-1,0],bass:[0,1.5],koto:[-1,1],shime:[1,3],mel:[0,3],ki:[2,4],clap:[5,7],strings:[6,8],ctr:[4,6],shake:[9,11],high:[10,12]};
+const TINT=[{ki:[1.2,.45],koto:[1,.7]},{shake:[1,.6],pad:[1.2,1],koto:[1.1,.9],taiko:[.8,.5]},{ctr:[1.2,.6],strings:[1.1,0],taiko:[1.1,.8],clap:[1,.25]}],GIANT={taiko:1,bass:1,shime:.9,strings:.75,ctr:.9,ki:.6};
 const MIX={taiko:.95,pad:.2,bass:.5,koto:.52,shime:.3,mel:.46,ki:.24,clap:.34,strings:.17,ctr:.15,shake:.13,high:.22,danger:.22};
 class Music{
   constructor(ctx,dest=ctx.destination){this.c=ctx;const c=ctx,G=(v,to)=>{const g=c.createGain();g.gain.value=v;if(to)g.connect(to);return g};this.G=G;
-    this.out=G(.6);const lim=c.createDynamicsCompressor();Object.assign(lim.threshold,{value:-9});lim.ratio.value=8;lim.attack.value=.003;lim.release.value=.16;const sat=c.createWaveShaper(),cu=new Float32Array(2049);for(let i=0;i<2049;i++){const x=(i/1024-1)*2;cu[i]=Math.tanh(x*1.15)*.93}sat.curve=cu;sat.oversample='2x';
+    this.out=G(.5);const lim=c.createDynamicsCompressor();Object.assign(lim.threshold,{value:-9});lim.ratio.value=8;lim.attack.value=.003;lim.release.value=.16;const sat=c.createWaveShaper(),cu=new Float32Array(2049);for(let i=0;i<2049;i++){const x=(i/1024-1)*2;cu[i]=Math.tanh(x*1.15)*.93}sat.curve=cu;sat.oversample='2x';
     this.vol=G(1,dest);const pre=G(.5);const sh=(ty,f,g)=>{const q=c.createBiquadFilter();q.type=ty;q.frequency.value=f;q.gain.value=g;return q},lo=sh('lowshelf',130,-6),mi=sh('peaking',1100,3),hi=sh('highshelf',2800,4.5); // most play is through a phone speaker
-    this.out.connect(lo).connect(mi).connect(hi).connect(lim).connect(pre).connect(sat).connect(G(1.12,this.vol));
+    this.out.connect(lo).connect(mi).connect(hi).connect(lim).connect(pre).connect(sat).connect(G(1.02,this.vol));
     this.lp=c.createBiquadFilter();this.lp.type='lowpass';this.lp.frequency.value=18000;this.lp.Q.value=.8;this.mus=G(.8,this.out);this.lp.connect(this.mus);this.sfx=G(.95,this.out);
     const ir=c.createBuffer(2,c.sampleRate*2.1|0,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);let l=0;for(let i=0;i<d.length;i++){const t=i/c.sampleRate;l+=((Math.random()*2-1)-l)*(.75*Math.exp(-t*1.6)+.08);d[i]=l*Math.exp(-t*3.1)*(t<.012?0:1)}}
     const cv=c.createConvolver();cv.buffer=ir;this.rev=G(1);this.rev.connect(cv);cv.connect(G(.9,this.lp));this.rs=G(.28);this.rs.connect(cv);this.sfx.connect(this.rs);
@@ -86,7 +87,7 @@ class Music{
   nextRoot(i){const S=SONG[this.sec].bars;return i<8?S[this.bar][1].r:S[(this.bar+1)%S.length][0].r}
   // --- mixing desk, called every frame: this is what makes the arrangement follow play instantly
   set(o){Object.assign(this.st,o);const s=this.st,t=this.c.currentTime,P=s.mode==='play';for(const k in FADE){const[a,b]=FADE[k];let v=P?Math.max(0,Math.min(1,(s.tier-a)/(b-a))):s.mode==='title'?({pad:.9,koto:.8,mel:.75}[k]||0):({pad:1,mel:.7,koto:.3}[k]||0);
-      if(P&&k==='taiko')v=.62+.38*Math.min(1,s.tier/4);if(P&&k==='mel')v=.6+.4*v;if(P&&this.sec==='H')v=Math.max(v,{mel:1,koto:.9,ctr:.8,bass:.8,shime:.5}[k]||0);this.fade(k,v*MIX[k])}
+      if(P&&k==='taiko')v=.62+.38*Math.min(1,s.tier/4);if(P&&k==='mel')v=.6+.4*v;if(P&&this.sec==='H')v=Math.max(v,{mel:1,koto:.9,ctr:.8,bass:.8,shime:.5}[k]||0);if(P){const c=(TINT[s.place||0]||{})[k];if(c)v=Math.min(1.25,Math.max(v*c[0],c[1]));if(s.giant)v=Math.max(v,GIANT[k]||0)}this.fade(k,v*MIX[k])}
     this.fade('danger',P?MIX.danger*Math.max(s.danger,s.lives===1?.35:0):0);
     const open=P?500+Math.min(1,s.tier/12)*2600+Math.min(1,s.pot/400)*900:620;if(Math.abs(open-(this._o||0))>40){this._o=open;this.padf.frequency.setTargetAtTime(open,t,.25)}}
   fade(k,v){if(Math.abs((this.lv[k]??-1)-v)<.004)return;const up=v>(this.lv[k]||0);this.lv[k]=v;this.bus[k].gain.setTargetAtTime(v,this.c.currentTime,up?.05:.16)}
@@ -95,7 +96,7 @@ class Music{
     if(this.home&&this.step%4===0){this.home=false;this.sec='H';this.bar=0;this.step=0;this.up=true;return} // a big bank cuts straight to the major on the next beat
     if(this.step<16)return;this.step=0;this.bar++;const N=SONG[this.sec].ch.length;if(this.bar%4)return;
     // Every four bars the score reconsiders which section the run deserves.
-    const s=this.st,w=s.mode!=='play'?'A':s.tier>=9?'C':s.tier>=4?'B':'A';if(this.sec==='H'&&this.bar<N&&s.tier<6&&s.mode==='play')return;
+    const s=this.st,w=s.mode!=='play'?'A':s.tier>=9?'C':s.tier>=4||s.giant?'B':'A';if(this.sec==='H'&&this.bar<N&&s.tier<6&&s.mode==='play')return;
     if(w!==this.sec){this.up=w>this.sec&&this.sec!=='H';this.sec=w;this.bar=0}else this.bar%=N}
   sched(t,i){const s=this.st,b=this.bus,S=SONG[this.sec],ch=S.bars[this.bar][i>=8?1:0],two2=S.bars[this.bar][0]!==S.bars[this.bar][1],sx=this.s16,on=k=>(this.lv[k]||0)>.012,two=i+(this.bar%2)*16,hum=()=>(Math.random()-.5)*.008,P=s.mode==='play',last=this.bar%4===3;
     if(i%4===0){this.beatAt=t;const want=P?112+Math.min(15,s.tier)*2.1:s.mode==='title'?92:80;this.bpm+=(want-this.bpm)*(P?.3:.5);this.dl.delayTime.setTargetAtTime(this.s16*3,t,.1)}
@@ -150,6 +151,17 @@ class Music{
   // the pot bursts: the tune drops underwater and its notes tumble out, then each blob you win back climbs the chord again
   spill(n){const t=this.c.currentTime;this.play(this.D.boom,t,n?.9:.4,this.sfx,1.1);this.swish(t,.35,2400,200,.6);if(n){this.duck(420,.3,1.4);this.run([10,8,9,6,7,4,5,2,3,0].slice(0,4+Math.min(6,n/40|0)).map(i=>this.nt(i)),.5,.5)}}
   gather(left){this.play(this.pluck(this.nt(Math.max(1,10-left))),this.c.currentTime,.6,this.sfx);this.osc('sine',mtof(this.nt(Math.max(1,10-left))+12),this.c.currentTime,.3,.09,this.sfx,{r:.28})}
+  // the places and their giants
+  toll(x,big){const t=this.c.currentTime,f=mtof(this.chord.r+(big?12:24)),p=(x-195)/300;[[1,.3,2.6],[2.01,.2,1.9],[2.42,.15,1.4],[3.02,.1,1],[4.6,.07,.5]].forEach(([k,v,d])=>this.osc('sine',f*k,t,.05,v*(big?1.2:.8),this.sfx,{a:.003,r:d}));this.play(this.D.ki,t,.8,this.sfx,big?.5:.9,p)}
+  crack(){const t=this.c.currentTime;this.play(this.D.ki,t,1,this.sfx,1.5);this.play(this.D.ki,t+.03,.8,this.sfx,.9);this.swish(t+.05,.4,300,1500,.35)}
+  crash_(n){const t=this.c.currentTime;for(let i=0;i<4;i++)this.play(this.D.ki,t+i*.028,.9-i*.15,this.sfx,.7+i*.16,(i-1.5)*.3);this.play(this.D.boom,t,.4+Math.min(.5,n*.06),this.sfx,1.5);this.swish(t,.3,2600,300,.6)}
+  burst(big){const t=this.c.currentTime;this.toll(195,true);this.play(this.D.boom,t,.9,this.sfx,1.1);this.swish(t,.45,300,3600,.7);if(big)this.crash(t,.14)}
+  hooked(n){const t=this.c.currentTime;this.play(this.D.ki,t,.55,this.sfx,.7+Math.min(n,10)*.06);this.play(this.pluck(this.nt(Math.min(12,n))),t,.4,this.sfx)}
+  smash(n){const t=this.c.currentTime;this.play(this.D.boom,t,.9,this.sfx,1.2);this.play(this.D.taiko,t,1,this.sfx,.8);this.run(Array.from({length:Math.min(9,2+n)},(_,i)=>this.nt(i+2)),.5,.35)}
+  harm(hard){const t=this.c.currentTime;this.play(this.D.taiko,t,hard?1:.7,this.sfx,hard?.9:1.25);this.swish(t,.18,2200,380,.55);this.play(this.pluck(this.nt(hard?6:3)),t,.5,this.sfx)}
+  cry(k){const t=this.c.currentTime,f={heron:520,mother:92,crab:130}[k]||200;this.osc('sawtooth',f*1.5,t,.5,.13,this.sfx,{to2:f*.7,r:.35,a:.03});this.osc('triangle',f,t+.05,.6,.2,this.sfx,{to2:f*.55,r:.4});this.swish(t,.6,k==='mother'?240:1400,k==='mother'?900:500,.5)}
+  trip(){const t=this.c.currentTime;this.play(this.D.boom,t+.16,1,this.sfx,.75);this.play(this.D.taiko,t,1,this.sfx,.7);this.osc('sine',300,t,.3,.25,this.sfx,{to2:60,r:.1});this.crash(t+.16,.16)}
+  felled(){const t=this.c.currentTime;for(let i=0;i<5;i++)this.play(this.D.boom,t+i*.17,1-i*.12,this.sfx,.7+i*.06);this.crash(t,.24);this.home=true;this.run([0,2,4,6,8,10,12,14].map(i=>this.nt(i)),.6,.9)}
   whiff(){const t=this.c.currentTime;this.play(this.D.ki,t,.5,this.sfx,.45);this.swish(t,.14,500,250,.3)}
   dead(){this.duck(200,.9,2.6)}
   // live boomerang voice
