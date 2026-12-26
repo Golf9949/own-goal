@@ -4,7 +4,7 @@ cd "$(dirname "$0")" && node check-names.js && node check-score.js && { cat <<'H
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Own Goal</title>
-<meta name="claude:search" content="Own Goal is a one-thumb arcade game. Slide to aim a looping boomerang as it returns, then let go as it lands to strike it back out faster through ink creatures, or hold still to catch it and bank the points in your pot. Miss it and your pot spills across the paper to be won back. Black ink and vermilion on paper, with a score that builds as you speed up. A timing, aiming and push-your-luck action game.">
+<meta name="claude:search" content="Own Goal is a one-thumb arcade game. Slide to aim a looping boomerang as it returns, then let go as it lands to strike it back out faster through ink creatures, or hold still to catch it and bank the points in your pot. Miss it and your pot spills across the paper to be won back. Black ink and vermilion on paper, with a score that builds as you speed up. Banked points are coins, spent on upgrades between levels that keep getting harder. A timing, aiming and push-your-luck action game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
