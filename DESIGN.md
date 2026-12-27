@@ -18,6 +18,14 @@ Ten stages, about six minutes: three places of two crowds and a giant, then the 
 - Early release still strikes but costs 3 speed steps. No shielded enemies.
 - The preview shows everything a throw will do: hits, falling bamboo, bells, legs enclosed, burst.
 
+## The lesson
+Written for someone who knows nothing. Four beats, one new thing each: aim with it in hand (no timing), strike it as it lands, do both, catch it. Coins, lives and speed stay hidden until they matter.
+- Time stops at the exact moment something is asked, first time only. Then it slows, then it runs true. A miss brings one step of help back.
+- A ghost thumb shows the gesture; the word that matters appears by the player, not at the top.
+- Nobody can get stuck: misses count towards moving on. Tested with four scripted newcomers (follows, mashes, wanders, 0.7 s slow to everything), not yet with people.
+- The old lesson began with timing, before the player knew what they were aiming at or why.
+- Lives and the line are explained in the first level, where they become real.
+
 ## Balance (bots, 14 runs each unless noted; they have no attention limit, so read them as relative)
 - Beginner bot: stage 4-5 of 10. Casual: finishes about two runs in three. Good: nearly always.
 - Mashing dies on stage 1; never aiming and never buying lose.

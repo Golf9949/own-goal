@@ -18,7 +18,7 @@ function scene(c){const s=9;let q=s;const R=()=>(q=(q*16807)%2147483647)/2147483
   c.setTransform(1,0,0,1,0,0)}
 addEventListener('resize',()=>{size();if(sim)sim.top=TOP});
 // ---------- state
-let sim,mode='title',paused=false,fin=null,seen=0,runs=0,best=0,misses=0,reached=0,wins=0,gift=null,clr=null,note=null,shopAt=0,endAt=0,muted=store.get('muted'),deadAt=0,newBest=false;
+let sim,mode='title',paused=false,fin=null,seen=0,runs=0,best=0,misses=0,reached=0,wins=0,gift=null,clr=null,note=null,fresh=false,nextHint=null,shopAt=0,endAt=0,muted=store.get('muted'),deadAt=0,newBest=false;
 let P=[],pops=[],rings=[],slashes=[],trail=[],oldLines=[],sun={r:0,p:0},stop=0,thr=0,trauma=0,punch=0,kick=[0,0],ringFx=0,bump=0,potBump=0,potShow=0,scoreShow=0,lean=0,swing=0,slow=1,flashR=0,hold=0,tapped=0,T=0,beat=0,heat=0,scared=0,lostFx=null,seal=null,drawHint=0;
 const load=()=>{seen=store.get('loop.seen');runs=store.get('loop.runs');best=store.get('best');misses=store.get('misses');reached=store.get('reached');wins=store.get('wins')};size();load();sim=new Sim(1,{top:TOP});
 // ---------- sound
@@ -27,7 +27,7 @@ function wake(){try{if(!ac){ac=new(window.AudioContext||webkitAudioContext)({lat
     for(let i=60;i<99;i++)setTimeout(()=>mu.pluck(i),(i-60)*12)}if(ac.state!=='running')ac.resume()}catch(e){mu=null}}
 const snd=(k,...a)=>{if(mu&&ac.state==='running')try{mu[k](...a)}catch(e){console.error('sound',k,e)}};
 const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
-function newRun(tut=!seen,place=0){load();gift=clr=note=hint=null;hpShow=1;sim=new Sim(Date.now(),{tut,top:TOP,place});sim.sync=(d,t)=>mu&&ac.state==='running'?mu.snap(d,t):d;mode=sim.shop?'shop':'play';if(sim.shop)shopAt=performance.now()-SHOPIN;enter(sim.place);P=[];pops=[];rings=[];slashes=[];trail=[];oldLines=[];potShow=scoreShow=0;stop=0;slow=1;fin=null;lostFx=seal=null;newBest=false;heat=0;sg.save();sg.globalCompositeOperation='destination-out';sg.globalAlpha=.7;sg.fillRect(L0,TOP-60,VW,900);sg.restore();snd('swish',0,.4,300,2600,.5);scoreShow=sim.coins;flush()}
+function newRun(tut=!seen,place=0){load();gift=clr=note=hint=nextHint=null;fresh=false;hpShow=1;sim=new Sim(Date.now(),{tut,top:TOP,place});sim.sync=(d,t)=>mu&&ac.state==='running'?mu.snap(d,t):d;mode=sim.shop?'shop':'play';if(sim.shop)shopAt=performance.now()-SHOPIN;enter(sim.place);P=[];pops=[];rings=[];slashes=[];trail=[];oldLines=[];potShow=scoreShow=0;stop=0;slow=1;fin=null;lostFx=seal=null;newBest=false;heat=0;sg.save();sg.globalCompositeOperation='destination-out';sg.globalAlpha=.7;sg.fillRect(L0,TOP-60,VW,900);sg.restore();snd('swish',0,.4,300,2600,.5);scoreShow=sim.coins;flush()}
 // ---------- effects
 const shake=n=>{if(!calm)trauma=Math.min(1,trauma+n)},push=(x,y,n)=>{if(!calm){kick[0]+=x*n;kick[1]+=y*n}};
 const freeze=s=>{const a=Math.min(s,.12-thr);if(a>0){stop=Math.max(stop,a);thr+=a}};
@@ -61,13 +61,15 @@ const SFX={
   sweep(x,y,n){snd('sweep');freeze(.08);shake(.4);punch=.07;wave(x,y,RED,190,14,.6);wave(x,y,INK,130,6,.5);homing(x,y,14,RED,'pot');seal={s:'Clean sweep',n:'+'+n,l:1.15};buzz([15,30,25])},
   catch(n){if(n){snd('bank',n);freeze(.05);bump=1;shake(.12+Math.min(.3,n/900));const [px,py]=potAt();homing(px,py,Math.min(46,10+n/8|0),RED,'score');wave(PX,PY,RED,120+Math.min(120,n/3),9,.55);seal={s:'Banked',n:'+'+n,l:1.3,red:1};if(!newBest&&best&&sim.score>best&&!sim.warm){newBest=true;setTimeout(()=>{pop('New best',PX,250,40,RED,BRUSH,1.6);snd('sweep')},650)}buzz([10,20,30])}else pop('Caught',PX,PY-62,18)},
   hurt(why,n){snd('hurt',n);freeze(.12);shake(.85);flashR=1;trail=[];const y=LINE;splat(PX+rnd(20,-20),y,30,RED,0,-1,.5);drops(PX,PY,RED,34,430);wave(PX,PY,RED,220,14,.6);if(n){const[px,py]=potAt();lostFx={n,l:1.3,x:px,y:py};drops(px,py,RED,Math.min(50,14+n/12|0),320)}pop('One got through',PX,PY-90,30,RED,BRUSH,1.1);buzz([60,40,60])},
+  nudge(){snd('whiff');pop('Slide up first',PX,PY-66,20,INK,SANS,1)},
+  early(){snd('whiff');pop('Too soon',PX+92,PY-24,18,INK,SANS,.8)},
   bonk(late){snd('block');shake(.3);wave(PX,PY,INK,60,4);pop(late?'Let go a little sooner':'Press, then let go as it lands',PX,PY-66,18,INK,SANS,1.3)},
-  tut(n){snd('sweep');if(n===3){seen=1;store.set('loop.seen',1);pops=[]}},
+  tut(n){snd('sweep');if(n===TAUGHT){seen=1;store.set('loop.seen',1);pops=[];fresh=true}else{pop('Good',PX,300,44,RED,BRUSH,1);wave(PX,290,RED,120,9,.5)}},
   dead(){snd('dead');slow=.22;deadAt=performance.now();mode='dying';runs++;store.set('loop.runs',runs);keepBest()},
   level(n,p,boss){enter(p);if(p>reached)store.set('reached',reached=p);hpShow=1;const S=STAGES[n];seal={s:S.home?'The way home':boss?GIANTS[PLACES[p].boss].name:PLACES[p].name,n:'',l:1.5,red:1};snd('fling');if(boss)setTimeout(()=>snd('cry',PLACES[p].boss),500);
     const h=[['Cut the bamboo','It falls on whatever is beside it.'],['Break the heavies','They crack once you reach 4x.'],['Loop right round its legs','Trip it, then go for the neck.'],
       ['Mind the current','It bends every throw, and the whirlpool swings you round.'],['Snares grab your throw','Then they fling it home.'],['Knock off her scales','When she charges, hit her in the mouth, twice.'],
-      ['Ring a bell first','Everything stuns, and stunned ones pay more.'],['Squid spit ink','Go by the beat when you cannot see.'],['Ring it until it comes out','Ring it as it rears up, and it cannot toll.'],['One long walk','Temple, river, grove. No bench on the way.']][n];tell(h[0],h[1],boss?7:5.5)},
+      ['Ring a bell first','Everything stuns, and stunned ones pay more.'],['Squid spit ink','Go by the beat when you cannot see.'],['Ring it until it comes out','Ring it as it rears up, and it cannot toll.'],['One long walk','Temple, river, grove. No bench on the way.']][n];nextHint=null;if(fresh&&!n){fresh=false;tell('Keep them off your line','Each one that crosses costs a life.',6);nextHint=[...h,6]}else tell(h[0],h[1],boss?7:5.5)},
   place(p){enter(p);snd('sweep');seal={s:['Back through the grove','Back across the river','The temple'][p],n:'',l:1.3,red:1}},
   twin(){pop('Twin',PX,PY-90,24,RED)},
   fell(x,y){snd('crack');freeze(.03);shake(.15);drops(x,y-10,GREEN,10,240);slashes.push({x,y:y-12,a:-.3,l:.22,r:44,c:PAPER,k:1})},
@@ -105,7 +107,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();wake();const[x,y]=loc(e
   if(mode!=='play'){if(mode==='dying'||mode==='ending'||(mode==='over'||mode==='won')&&now-(mode==='won'?endAt+1700:deadAt)<1100)return;if(x>W-90&&y<TOP+80){muted=muted?0:1;store.set('muted',muted);if(mu)mu.vol.gain.value=muted?0:1;return}
     if(mode==='title'){if(seen&&y>646){newRun(true);return}if(reached&&y>598){const i=Math.floor((x-24)/114);if(i>=0&&i<=reached)newRun(false,i);return}newRun();return}
     if(mode==='over'&&y>622&&sim.place&&!STAGES[sim.stage_].home){newRun(false,sim.place);return}if(mode==='over'&&y<540)return;newRun(false);return}
-  if(x>W-64&&y>TOP+68&&y<TOP+122){if(sim.warm){while(sim.tut<3)sim.advance();sim.cancel();flush()}else paused=true;return}
+  if(x>W-(sim.warm?120:64)&&y>TOP+(sim.warm?16:68)&&y<TOP+(sim.warm?66:122)){if(sim.warm){while(sim.warm)sim.advance();sim.cancel();flush()}else paused=true;return}
   if(fin)return;try{cv.setPointerCapture(e.pointerId)}catch{}fin={id:e.pointerId,x,y};thr=0;sim.press()});
 cv.addEventListener('pointermove',e=>{if(fin?.id!==e.pointerId)return;const[x,y]=loc(e);sim.slide((x-fin.x)*GAIN,(y-fin.y)*GAIN)});
 cv.addEventListener('pointerup',e=>{wake();if(fin?.id!==e.pointerId)return;fin=null;if(mode!=='play'||paused){sim.cancel();return}thr=0;sim.release(stop>0?0:clamp((e.timeStamp-last)/1000,0,.02));flush()});
@@ -148,7 +150,7 @@ function draw(dt){const b=sim.b,inPlay=mode==='play'||mode==='dying'||mode==='en
   g.setTransform(1,0,0,1,cx*S*dpr,cy*S*dpr);g.drawImage(stain,0,0);cam();
   let tip='';
   // the pot: large, behind the action, trembling as it gets worth losing
-  if(inPlay&&potShow>.5){const n=Math.round(potShow),[px,py]=potAt(),zz=Math.min(168,70+Math.sqrt(n)*4.6,[999,999,200,150,118,96][String(n).length]||80)*(1+potBump*.16+beat*.02),j=calm?0:Math.min(3.5,n/170);g.globalAlpha=heat>.4?.95:.8;text(n,px+Math.sin(T*49)*j,py+zz*.34+Math.cos(T*43)*j,zz,heat>.5?'#7e1a10':RED,'center',BRUSH);g.globalAlpha=1;
+  if(inPlay&&potShow>.5&&(!sim.warm||sim.tut===3)){const n=Math.round(potShow),[px,py]=potAt(),zz=Math.min(168,70+Math.sqrt(n)*4.6,[999,999,200,150,118,96][String(n).length]||80)*(1+potBump*.16+beat*.02),j=calm?0:Math.min(3.5,n/170);g.globalAlpha=heat>.4?.95:.8;text(n,px+Math.sin(T*49)*j,py+zz*.34+Math.cos(T*43)*j,zz,heat>.5?'#7e1a10':RED,'center',BRUSH);g.globalAlpha=1;if(sim.warm)text('in your pot',px,py+zz*.34+28,17);
     if(!sim.warm&&!sim.banks&&n>=25&&runs<4)tip='Keep still as it lands to bank your pot'}
   if(lostFx){const f=1-lostFx.l/1.3;g.globalAlpha=Math.max(0,1-f)*.9;text(lostFx.n,lostFx.x,lostFx.y+40+f*f*170,110*(1-f*.2),INK,'center',BRUSH);g.globalAlpha=1}
   // speed lines
@@ -164,7 +166,7 @@ function draw(dt){const b=sim.b,inPlay=mode==='play'||mode==='dying'||mode==='en
   if(mode==='play'&&sim.hold&&sim.aim)cue(sim.aim[0],sim.aim[1],17);
   // timing: outer ring meets the red band exactly when the boomerang lands
   if(mode==='play'){const e=sim.eta,w=sim.win('perfect')*150;if(b.s==='back'||b.s==='stuck'||b.loop){const bl=clamp(sim.blind,0,1);g.globalAlpha=(1-bl)*(b.s==='stuck'?.3:.34);circ(PX,PY,31+w/2,RED,w);g.globalAlpha=1-bl;if(e<1.1){const ok=e<=sim.win('perfect'),R=31+Math.max(0,e)*150;circ(PX,PY,R,ok?RED:INK,ok?8:e<=sim.win('good')?5:2.6);}
-      g.globalAlpha=1;if(sim.hold&&!sim.aim&&b.s!=='out'){enso(PX,PY,42,11,INK,.9,T*3,.8)}}
+      g.globalAlpha=1;if(sim.hold&&!sim.aim&&b.s!=='out'&&(!sim.warm||sim.tut===3)){enso(PX,PY,42,11,INK,.9,T*3,.8)}}
     if(sim.blind>0){g.fillStyle=INK;g.globalAlpha=clamp(sim.blind*1.4,0,.93);g.save();g.translate(PX,PY+2);blob(60,2,.09,26);g.restore();for(let i=0;i<7;i++)disc(PX+Math.cos(i*1.7)*78,PY+Math.sin(i*2.3)*56,4+i%3*4,INK);g.globalAlpha=1;disc(PX-5,PY-4,2.4,PAPER);disc(PX+5,PY-4,2.4,PAPER)}
   }
   // the boomerang and its wake
@@ -178,28 +180,37 @@ function draw(dt){const b=sim.b,inPlay=mode==='play'||mode==='dying'||mode==='en
   if(flashR>0){const gr=g.createRadialGradient(PX,330,150,PX,330,560);gr.addColorStop(0,'rgba(216,48,28,0)');gr.addColorStop(1,`rgba(216,48,28,${flashR*.6})`);g.fillStyle=gr;g.fillRect(L0,TOP-60,VW,900)}
   if(inPlay&&scared>.45){const gr=g.createLinearGradient(0,690,0,520);gr.addColorStop(0,`rgba(216,48,28,${(scared-.45)*.45*(.6+.4*beat)})`);gr.addColorStop(1,'rgba(216,48,28,0)');g.fillStyle=gr;g.fillRect(L0,520,VW,180)}
   if(seal){const f=1-seal.l/(seal.red?1.3:1.15),k=f<.1?2.1-f*11:1,y=potAt()[1]-120;g.save();g.translate(PX,y);g.rotate(-.05);g.scale(k,k);g.globalAlpha=clamp(seal.l*3,0,1);const w=seal.n?240:270;g.fillStyle=seal.red?RED:INK;g.beginPath();g.moveTo(-w/2,-34);g.quadraticCurveTo(0,-41,w/2+5,-33);g.lineTo(w/2-3,34);g.quadraticCurveTo(0,40,-w/2-4,32);g.fill();if(seal.n){text(seal.s,-w/2+14,8,24,PAPER,'left',BRUSH);text(seal.n,w/2-12,12,34,PAPER,'right',BRUSH)}else text(seal.s,0,11,32,PAPER,'center',BRUSH);g.restore();g.globalAlpha=1}
-  if(inPlay){const gr=g.createLinearGradient(0,TOP-60,0,TOP+112),q=PAPER;gr.addColorStop(0,q);gr.addColorStop(.66,q);gr.addColorStop(1,q+'00');g.globalAlpha=.9;g.fillStyle=gr;g.fillRect(L0,TOP-60,VW,172);g.globalAlpha=1;hud();if(tip)text(tip,PX,652,15.5)}if(mode==='play'){if(sim.warm)teach();else if(hint&&(!seal||hint.l<hint.m-1.2)){g.globalAlpha=clamp(hint.l*2,0,1);const y=TOP+(sim.boss?136:122);for(const q of[1,0]){g.lineJoin='round';g.strokeStyle=PAPER;g.lineWidth=6;if(q){g.textAlign='center';g.font=`400 25px ${BRUSH}`;g.strokeText(hint.a,PX,y);g.font=`500 15.5px ${SANS}`;g.strokeText(hint.c,PX,y+25)}else{text(hint.a,PX,y,25,INK,'center',BRUSH);text(hint.c,PX,y+25,15.5)}}g.globalAlpha=1}}
+  if(inPlay){const gr=g.createLinearGradient(0,TOP-60,0,TOP+112),q=PAPER;gr.addColorStop(0,q);gr.addColorStop(.66,q);gr.addColorStop(1,q+'00');g.globalAlpha=.9;g.fillStyle=gr;g.fillRect(L0,TOP-60,VW,172);g.globalAlpha=1;hud();if(tip)text(tip,PX,652,15.5)}if(mode==='play'){if(sim.warm)teach();else if(hint&&nextHint){g.globalAlpha=.55*(.5+.5*Math.sin(T*5));g.fillStyle=RED;g.fillRect(L0,LINE+9,VW,8);g.globalAlpha=1}if(!sim.warm&&hint&&(!seal||hint.l<hint.m-1.2)){g.globalAlpha=clamp(hint.l*2,0,1);const y=TOP+(sim.boss?136:122);for(const q of[1,0]){g.lineJoin='round';g.strokeStyle=PAPER;g.lineWidth=6;if(q){g.textAlign='center';g.font=`400 25px ${BRUSH}`;g.strokeText(hint.a,PX,y);g.font=`500 15.5px ${SANS}`;g.strokeText(hint.c,PX,y+25)}else{text(hint.a,PX,y,25,INK,'center',BRUSH);text(hint.c,PX,y+25,15.5)}}g.globalAlpha=1}}
   if(mode==='title')title();if(mode==='over')over();if(mode==='won')won();if(mode==='shop')shopView();
   if(paused){veil(.86);text('Paused',PX,300,54,INK,'center',BRUSH);text('Tap to carry on',PX,350,18)}}
-function hud(){const y=TOP+52;coin(28,y-11,10+bump*3);text(Math.round(scoreShow),45,y,31+bump*13,bump>.05?RED:INK,'left',BRUSH);if(!sim.warm){if(sim.boss)health();else if(mode==='play'){const p=[],w=150,f=1-sim.left/Math.max(1,sim.total);for(let i=0;i<=12;i++)p.push([PX-w/2+w*i/12,y+20+Math.sin(i)*.8]);ribbon(p,()=>2.4,INK,.16);if(f>.02)ribbon(p.map((q,i)=>[PX-w/2+w*f*i/12,q[1]]),()=>2.8,RED,.9)}}const t=sim.tier+1;text(t+'x',W-18,y,30+heat*12+ringFx*9,sim.tier>=CFG.heavy?RED:INK,'right',BRUSH);
+function hud(){const y=TOP+52;if(sim.warm){for(let i=0;i<TAUGHT;i++){const x=30+i*20;if(i<sim.tut)disc(x,y-9,6,RED);else circ(x,y-9,5.5,i===sim.tut?RED:INK,i===sim.tut?2.6:1.3)}text(seen?'Skip':'Skip lesson',W-18,y-3,16,INK,'right');return}coin(28,y-11,10+bump*3);text(Math.round(scoreShow),45,y,31+bump*13,bump>.05?RED:INK,'left',BRUSH);if(!sim.warm){if(sim.boss)health();else if(mode==='play'){const p=[],w=150,f=1-sim.left/Math.max(1,sim.total);for(let i=0;i<=12;i++)p.push([PX-w/2+w*i/12,y+20+Math.sin(i)*.8]);ribbon(p,()=>2.4,INK,.16);if(f>.02)ribbon(p.map((q,i)=>[PX-w/2+w*f*i/12,q[1]]),()=>2.8,RED,.9)}}const t=sim.tier+1;text(t+'x',W-18,y,30+heat*12+ringFx*9,sim.tier>=CFG.heavy?RED:INK,'right',BRUSH);
   for(let i=0;i<3;i++){const on=i<sim.lives;g.globalAlpha=on?1:.18;boomerang(PX-32+i*32,y-9,-1.57+(on&&sim.lives===1?Math.sin(T*14)*.2:0),.52*(on&&sim.lives===1?1+beat*.3:1),INK,'rgba(0,0,0,0)');g.globalAlpha=1}
-  if(sim.warm)text('Skip',W-18,TOP+100,16,INK,'right');else{g.globalAlpha=.4;g.fillStyle=INK;g.fillRect(W-31,TOP+84,4.5,16);g.fillRect(W-22.5,TOP+84,4.5,16);g.globalAlpha=1}}
+  {g.globalAlpha=.4;g.fillStyle=INK;g.fillRect(W-31,TOP+84,4.5,16);g.fillRect(W-22.5,TOP+84,4.5,16);g.globalAlpha=1}}
 // The same timing cue, wherever you are looking
 function cue(x,y,r0){const e=sim.eta,w=sim.win('perfect')*110;if(e>1.1||sim.b.s==='held')return;const ok=e<=sim.win('perfect');g.globalAlpha=.4;circ(x,y,r0+w/2,RED,w);g.globalAlpha=1;circ(x,y,r0+Math.max(0,e)*110,ok?RED:INK,ok?7:e<=sim.win('good')?4:2.4)}
 const pill=(n,x,y)=>{y=Math.max(TOP+96,y);disc(x,y,15+beat*2,RED);text(n,x,y+8,22,PAPER,'center',BRUSH)};
 function aimView(){const b=sim.b,A=sim.hold?sim.aim:b.set?.T;if(!A||b.s==='held'&&!sim.hold||sim.arm==='kite'&&b.s==='out')return null;const wait=b.s==='held'?0:Math.min(3,sim.eta),ok=sim.hold&&wait<=sim.win('perfect'),late=sim.hold&&b.s==='back'&&sim.eta<.02,c=ok?RED:INK;
-  const label=()=>{if(sim.hold&&ok&&b.s==='back')tag('Let go',A);else if(!sim.hold)tag('Set',A)};
+  const label=()=>{if(sim.warm)return;if(sim.hold&&ok&&b.s==='back')tag('Let go',A);else if(!sim.hold)tag('Set',A)};
   if(sim.arm==='kite'){g.strokeStyle=c;g.globalAlpha=.4;g.lineWidth=4;g.setLineDash([4,10]);g.lineDashOffset=-T*60;g.beginPath();g.moveTo(PX,PY-30);g.lineTo(A[0],A[1]);g.stroke();g.setLineDash([]);g.globalAlpha=1;thing('kite',A[0],A[1],Math.atan2(A[1]-PY,A[0]-PX),.8,RED);label();return null}
   const p=sim.path(A,sim.side),far_=p.pts[p.ia];ribbon(p.pts,t=>9*(1-Math.abs(t-.5)*.5)+(late?Math.sin(T*90)*2:0),c,late?.5:.16);const n=p.pts.length;for(let i=0;i<14;i++){const q=p.pts[Math.floor(((i/14+T*.35)%1)*(n-1))];disc(q[0],q[1],3.6,c)}
   if(sim.arm==='bell'&&!sim.warm){g.globalAlpha=.12+beat*.05;disc(far_[0],far_[1],sim.burst,RED);g.globalAlpha=.8;circ(far_[0],far_[1],sim.burst,RED,2.4);g.globalAlpha=1}thing(sim.arm,far_[0],far_[1],sim.arm==='boom'?T*5:0,.8,RED);label();
   for(const d of sim.picks(A))circ(d.x,d.y,21+beat*3,RED,3);return sim.preview(A,wait)}
 const tag=(s,p)=>{g.font=`400 24px ${BRUSH}`;g.textAlign='center';g.lineJoin='round';g.lineWidth=5;g.strokeStyle=PAPER;const y=p[1]+44;g.strokeText(s,p[0],y);g.fillStyle=RED;g.fillText(s,p[0],y)};
 function ink(){for(const d of sim.drops){d.f=Math.min(1,(d.f??1)+.055);const u=1-(1-d.f)**3,x=d.sx===undefined?d.x:d.sx+(d.x-d.sx)*u,y=(d.sy===undefined?d.y:d.sy+(d.y-d.sy)*u)-Math.sin(u*3.14)*60,life=d.l/CFG.dry,z=9+Math.min(9,Math.sqrt(d.v)*1.1);g.save();g.translate(x,y);if(life<.35&&Math.sin(T*22)>0)g.globalAlpha=.4;g.fillStyle=PAPER;blob(z+3.5,d.x,.1);g.fillStyle=RED;blob(z*(1+beat*.12),d.x,.1);disc(-z*.3,-z*.35,z*.2,PAPER);g.restore();g.globalAlpha=.85;g.strokeStyle=RED;g.lineWidth=2.5;g.beginPath();g.arc(x,y,z+8,-1.57,-1.57+TAU*clamp(life,0,1));g.stroke();g.globalAlpha=1}}
-function teach(){const b=sim.b,h=sim.hold;let a='',c='';
-  if(sim.tut===0)[a,c]=b.s==='held'?['Tap to throw','']:['Press and hold',h?'Now let go when the ring meets the red band.':`Then let go as it lands. ${sim.par} of 2`];
-  if(sim.tut===1)[a,c]=!sim.aim&&!b.set?['Now slide to aim','Press anywhere and slide while it flies.']:['Loop through three','Swing it over them, then let go as it lands.'];
-  if(sim.tut===2)[a,c]=['Bank it','Press, keep still, and let it land in your hand.'];
-  text(a,PX,TOP+136,25,INK,'center',BRUSH);if(c)text(c,PX,TOP+162,15.5)}
+// The lesson: one line of what, one of how, and at the moment it matters a single word by your thumb.
+const GHOST=[300,636],say=(t,x,y,z,c,f=BRUSH)=>{g.textAlign='center';g.lineJoin='round';g.lineWidth=6;g.strokeStyle=PAPER;g.font=`${f===BRUSH?400:500} ${z}px ${f}`;g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
+function thumb(x,y,down,al=1){g.save();g.translate(x,y);if(down){g.globalAlpha=al*(.55-.4*((T*1.4)%1));circ(0,0,24+((T*1.4)%1)*24,RED,3)}g.globalAlpha=al;const k=down?.92:1.08;g.scale(k,k);g.rotate(-.28);g.fillStyle=PAPER;g.strokeStyle=INK;g.lineWidth=2.6;g.beginPath();g.moveTo(-17,62);g.lineTo(-17,4);g.bezierCurveTo(-17,-23,17,-23,17,4);g.lineTo(19,62);g.fill();g.stroke();g.lineWidth=1.8;g.beginPath();g.moveTo(-9,3);g.bezierCurveTo(-9,-15,9,-15,9,3);g.stroke();g.restore();g.globalAlpha=1}
+// a hand that shows the whole gesture, with the loop it would draw
+function demo(A){const u=(T%3)/3,al=clamp(Math.min(u*12,(1-u)*9),0,1),k=clamp((u-.16)/.36,0,1),e=k*k*(3-2*k),lift=u>.76,ax=lerp(PX,A[0],e),ay=lerp(PY-150,A[1],e),side=A[0]>PX?1:-1;
+  if(k>0){const p=sim.path([ax,ay],side);ribbon(p.pts,()=>5,RED,al*.24);boomerang(ax,ay,T*5,.7,RED)}thumb(GHOST[0]+(A[0]-PX)/GAIN*e*.8,GHOST[1]+(A[1]-PY)/GAIN*e,!lift,al)}
+function teach(){const b=sim.b,h=sim.hold,n=sim.tut,stopped=!sim.rate,inHand=b.s==='held',home=b.s==='back'&&sim.eta<.9;let a='',c='',now='';
+  const line=al=>{g.globalAlpha=al*(.5+.5*Math.sin(T*5));g.fillStyle=RED;g.fillRect(L0,LINE+9,VW,8);g.globalAlpha=1};
+  if(n===0){a='They want to cross your line';line(.55);c=!inHand&&!h?'Your boomerang always comes back':h?sim.aim?'Loop through them, then let go':'Slide up to aim':'Press, slide up to aim, then let go';
+    const e=sim.en.length?sim.en.reduce((m,e)=>e.y<m.y?e:m):null;if(inHand&&!h&&e)demo(sim.en.length===3?[262,TOP*.3+200]:[clamp(e.x,30,W-30),e.y])}
+  if(n===1){a='Send it straight back';c=inHand?'Tap to throw':sim.skill?'On time, it comes back faster and pays more':'Let go when the ring closes on you';if(home)now=!h?'Press and hold':stopped?'Let go!':sim.skill<2?'Hold on...':'';if(home&&!h||inHand&&!h)thumb(...GHOST,home||T%1<.5)}
+  if(n===2){a='Aim it while it flies';c=inHand?'Tap to throw':'Hold, slide to aim, let go as it lands';if(home)now=!h?'Press and hold':!sim.aim?'Slide to aim':stopped?'Let go!':'';if(home&&!h)thumb(...GHOST,true);if(home&&h&&!sim.aim&&stopped)demo([195+95*sim.flip,TOP*.3+200])}
+  if(n===3){a='Catch it to keep your coins';c='Hold and keep still. No sliding, no letting go.';if(home)now=h?'Keep still':'Press and hold';if(home&&!h)thumb(...GHOST,true)}
+  say(a,PX,TOP+92,27,INK);say(c,PX,TOP+118,15.5,INK,SANS);if(now)say(now,PX,PY-72,(stopped?34:27)+beat*2,stopped?RED:INK)}
 const veil=a=>{g.globalAlpha=a;g.fillStyle=PAPER;g.fillRect(L0,TOP-60,VW,900);g.globalAlpha=1};
 const speaker=()=>{text(muted?'Sound off':'Sound on',W-18,TOP+50,15,INK,'right')};
 function title(){const y=TOP*.35;enso(PX,y+262,122,36,INK,.94,-2.2+Math.sin(T*.3)*.05,.95);hero(PX,y+274,2.35);const a=T*.9,ex=PX+Math.cos(a)*150,ey=y+262+Math.sin(a)*150;const p=[];for(let i=0;i<=14;i++){const q=a-.7+i*.05;p.push([PX+Math.cos(q)*150,y+262+Math.sin(q)*150])}ribbon(p,t=>1+t*6,RED,.5);boomerang(ex,ey,T*13,1.35,RED);
@@ -214,7 +225,7 @@ function frame(n){if(mode==='ending'&&n-endAt>1700)mode='won';requestAnimationFr
   slowF=clamp(slowF+(raw>.023?1:-.5),0,90);if(slowF>=90&&cap>1.25){cap=cap>1.75?1.75:1.25;slowF=0;size()} // sharpness gives way before smoothness does
   const b=sim.b,play=mode==='play';if(mode==='dying'){slow=Math.min(1,slow+dt*.3);if(performance.now()-deadAt>700)mode='over'}
   if(play){if(stop>0){stop-=dt;if(b.s==='back'&&sim.eta>.25&&sim.sync)b.rv=(b.L-b.d)/Math.max(.1,sim.eta-dt)} // time lost to impact freezes is won back, so arrivals stay on the beat
-    else{if(slow<1&&mode==='play')slow=Math.min(1,slow+dt*.45);acc+=dt*(mode==='play'?slow:1);while(acc>=DT){acc-=DT;sim.step(DT);if(sim.ev.length){flush();if(stop>0||mode!=='play')break}}}}
+    else{if(slow<1&&mode==='play')slow=Math.min(1,slow+dt*.45);acc+=dt*(mode==='play'?slow:1)*sim.rate;while(acc>=DT){acc-=DT;sim.step(DT);if(sim.ev.length){flush();if(stop>0||mode!=='play')break}if(!sim.rate){acc=0;break}}}}
   if(b.s==='held')trail=[];else if(b.s!=='stuck'){trail.push([b.x,b.y]);if(trail.length>10+heat*12)trail.shift()}
   let m=0;for(const e of sim.en)if(e.k!=='koi')m=Math.max(m,(e.y-330)/(LINE-330));if(sim.boss&&sim.boss.k)m=Math.max(m,(sim.boss.y-330)/(LINE-330));scared+=((play?clamp(m,0,1):0)-scared)*Math.min(1,dt*6);
   if(mu&&ac.state==='running'){mu.set({place:sim.place,giant:!!sim.boss,mode:mode==='play'?'play':mode==='title'?'title':'over',tier:sim.tier,danger:scared,lives:sim.lives,pot:sim.pot});mu.tick();beat=mu.pulse();mu.air(play&&b.s!=='held',b.s==='back'?b.rv:sim.v,b.x,b.s==='back'?clamp(1-sim.eta/.7,0,1):0)}else beat=Math.exp(-(T*1.9%1)*5);
@@ -223,7 +234,7 @@ function frame(n){if(mode==='ending'&&n-endAt>1700)mode='won';requestAnimationFr
   if(sim.pot<potShow)potShow=sim.pot;else potShow+=(sim.pot-potShow)*Math.min(1,dt*9);scoreShow+=(sim.coins-scoreShow)*Math.min(1,dt*6);
   const ft=dt*(mode==='dying'?.35:1);for(const p of P){if(p.to){p.d-=ft;if(p.d>0){p.x+=p.vx*ft;p.y+=p.vy*ft;p.vx=ez(p.vx,5);p.vy=ez(p.vy,5);p.x0=p.x;p.y0=p.y}else{if(!p.x0){p.x0=p.x;p.y0=p.y}p.t+=ft*2.6;const q=p.to==='pot'?potAt():p.to==='score'?[40,TOP+42]:p.to,u=Math.min(1,p.t)**2.2;p.x=p.x0+(q[0]-p.x0)*u;p.y=p.y0+(q[1]-p.y0)*u;if(p.t>=1){p.l=0;if(p.to==='pot')potBump=Math.min(1,potBump+.3);if(p.to==='score')bump=1}}}
     else{p.vy+=p.g*ft;p.vx=ez(p.vx,1.6);p.x+=p.vx*ft;p.y+=p.vy*ft;p.l-=ft;if(p.l<=0&&p.r>3.2&&Math.random()<.4){sg.fillStyle=p.c;sg.globalAlpha=.22;sg.beginPath();sg.arc(p.x,p.y,p.r,0,TAU);sg.fill();sg.globalAlpha=1}}}
-  const age=(a)=>a.filter(o=>(o.l-=ft)>0);P=P.filter(p=>p.l>0);pops=age(pops);rings=age(rings);slashes=age(slashes);oldLines=age(oldLines);if(seal&&(seal.l-=dt)<=0)seal=null;if(note&&(note.l-=dt)<=0)note=null;if(hint&&(hint.l-=dt)<=0)hint=null;if(fadeP>0&&(fadeP-=dt*1.6)<=0)old=null;if(lostFx&&(lostFx.l-=dt)<=0)lostFx=null;
+  const age=(a)=>a.filter(o=>(o.l-=ft)>0);P=P.filter(p=>p.l>0);pops=age(pops);rings=age(rings);slashes=age(slashes);oldLines=age(oldLines);if(seal&&(seal.l-=dt)<=0)seal=null;if(note&&(note.l-=dt)<=0)note=null;if(hint&&(hint.l-=dt)<=0){hint=null;if(nextHint){tell(...nextHint);nextHint=null}}if(fadeP>0&&(fadeP-=dt*1.6)<=0)old=null;if(lostFx&&(lostFx.l-=dt)<=0)lostFx=null;
   if((fadeT+=dt)>.6){fadeT=0;sg.save();sg.globalCompositeOperation='destination-out';sg.globalAlpha=.035;sg.fillRect(L0,TOP-60,VW,900);sg.restore()} // the paper slowly drinks the ink
   draw(dt)}
 setInterval(()=>{if(mu&&ac.state==='running'&&!document.hidden)mu.tick()},60);

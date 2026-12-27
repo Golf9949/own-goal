@@ -13,6 +13,7 @@ const PLACES=[{name:'Bamboo grove',boss:'heron',gift:'kite'},{name:'The river',b
 const STAGES=[{p:0},{p:0},{p:0,boss:1},{p:1},{p:1},{p:1,boss:1},{p:2},{p:2},{p:2,boss:1},{p:2,home:1}];
 const GIANTS={heron:{name:'The Heron',hp:190,loot:120},mother:{name:'Mother of Koi',hp:330,loot:220},crab:{name:'The Bell Hermit',hp:400,loot:320}};
 const RIVER=[205,345],TALL=106,STALK=150,WR=62;
+const TAUGHT=4;
 const lerp=(a,b,t)=>a+(b-a)*t,lim=(v,a,b)=>v<a?a:v>b?b:v,far=(a,b,c,d)=>Math.hypot(a-c,b-d);
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function inside(p,x,y){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
@@ -26,11 +27,11 @@ const PACKS={
   knot:n=>Array.from({length:n},(_,i)=>{const a=i*2.4,q=13*Math.sqrt(i+.4);return[Math.cos(a)*q,Math.sin(a)*q-40]})};
 class Sim{
   constructor(seed,{tut=false,top=0,place=0}={}){Object.assign(this,{r:rng(seed),top,start:place,aim:null,drops:[],side:1,t:0,g:0,lives:LIVES,score:0,coins:0,pot:0,tier:0,best:0,lost:0,banks:0,bigBank:0,par:0,kills:0,chain:0,mended:0,
-      en:[],ev:[],taps:[],plan:[],total:0,koi:4,blind:0,frz:0,grace:0,hold:false,gid:0,groups:{},dead:false,won:false,shop:false,tut:tut?0:3,stage_:place*3,place,stalks:[],bells:[],whirl:null,cur:1,curT:0,boss:null,anger:0,strikes:0,gift:null});
+      en:[],ev:[],taps:[],plan:[],total:0,koi:4,blind:0,frz:0,grace:0,hold:false,gid:0,groups:{},dead:false,won:false,shop:false,tut:tut?0:TAUGHT,skill:0,wins:0,flip:1,stage_:place*3,place,stalks:[],bells:[],whirl:null,cur:1,curT:0,boss:null,anger:0,strikes:0,gift:null});
     this.own={boom:1};this.arm='boom';for(let i=0;i<place;i++)this.own[PLACES[i].gift]=1;
     this.b={s:'held',x:PX,y:PY,hx:0,hy:-1,t:0,due:0,n:0,d:0,i:0,set:null,tr:[]};if(tut)this.stage();else if(place){this.stage_--;this.coins=place*380;this.arm=PLACES[place-1].gift;this.setPlace(place);this.shop=true}else this.begin()}
   // --- derived
-  get warm(){return this.tut<3}
+  get warm(){return this.tut<TAUGHT}
   get S(){return STAGES[this.stage_]}
   get grade(){return this.own[this.arm]||1}
   get R(){return WEAPONS[this.arm].R+(this.arm==='hook'&&this.grade>1?10:0)}
@@ -43,9 +44,18 @@ class Sim{
   get eta(){const b=this.b;return b.s==='back'?(b.L-b.d)/b.rv-b.due:b.s==='out'&&b.loop?(b.La-b.d)/b.ov+b.Lr/b.rv:9}
   // --- lesson
   add(k,x,y,v,o){const e={k,x,y,v,r:RAD[k],s:this.r()*9,a:0,stun:0,...o};this.en.push(e);return e}
-  stage(){if(this.tut!==1)this.en=[];if(this.tut===0)for(const[x,y]of[[95,190],[195,130],[295,190]])this.add('grunt',x,y,0);
-    if(this.tut===1){const p=this.path([255,this.top*.3+190],1).pts;for(const i of[13,24,48,66,80])if(!this.en.some(e=>e.x===p[i][0]&&e.y===p[i][1]))this.add('grunt',p[i][0],p[i][1],0)}}
-  advance(){this.tut++;this.en=[];this.stage();if(this.tut===3){this.score=this.coins=this.pot=this.kills=this.chain=this.par=this.banks=this.bigBank=this.lost=0;this.taps=[];this.tier=0;this.ev.push(['tut',3]);this.begin();return}this.ev.push(['tut',this.tut])}
+  // Nobody can get stuck: enough goes, however scrappy, always moves on.
+  // Four beats: aim with it in hand; strike it as it lands; do both; catch it. Each waits for you the first time, then slows, then runs true.
+  stage(){const y=this.top*.3+200,on=(T,side,ix)=>{const p=this.path(T,side).pts;for(const i of ix)this.add('grunt',p[i][0],p[i][1],0,{q:this.flip})};
+    if(this.tut===0){this.en=[];on([262,y],1,[26,48,70])}
+    if(this.tut===1&&!this.en.length)for(const[x,h]of[[95,0],[195,-50],[295,0]])this.add('grunt',x,y+h,0);
+    if(this.tut===2){this.flip*=-1;on([195+95*this.flip,y],this.flip,[24,38,50,64])}}
+  advance(){this.tut++;this.skill=this.wins=0;this.en=[];this.ev.push(['tut',this.tut]);
+    if(this.tut===TAUGHT){this.score=this.coins=this.pot=this.kills=this.chain=this.par=this.banks=this.bigBank=this.lost=0;this.taps=[];this.tier=0;this.begin();return}
+    if(this.tut===3)this.pot=Math.max(this.pot,24);if(this.tut<2)this.stage()}
+  // how fast time runs in the lesson: it stops dead for the one thing being asked, less and less as it is learned
+  get rate(){if(!this.warm||this.tut===0||this.b.s!=='back')return 1;const e=this.eta,k=this.skill;
+    if(e<.5&&!this.hold&&k<2||this.tut===2&&e<.5&&!this.aim&&k<1||this.tut<3&&e<=.045&&k<1)return 0;return e<.9?[.45,.65,1][k]||1:1}
   // --- places: what the ground does to a throw
   setPlace(p){this.place=p;const r=this.r;this.stalks=p===0?[46,120,195,270,344].map((x,i)=>({x,y:[330,225,295,225,330][i]+r()*30-15,st:'up',t:0,dir:1,h:0})):[];
     this.whirl=p===1?{x:r()<.5?125:265,y:(RIVER[0]+RIVER[1])/2}:null;this.cur=1;this.curT=0;this.bells=p===2?[{x:78,y:300,t:0},{x:312,y:300,t:0},{x:195,y:205,t:0}]:[]}
@@ -78,7 +88,7 @@ class Sim{
   picks(T){const p=this.path(T,this.side).pts;return this.drops.filter(d=>p.some(q=>far(q[0],q[1],d.x,d.y)<this.R+18))}
   drift(e){if(this.place!==1||e.y<RIVER[0]||e.y>RIVER[1]||e.k==='koi')return 0;const h=this.whirl;return this.cur*24+lim((h.x-e.x)*.55,-34,34)}
   // --- throwing
-  launch(){if(!this.warm&&!this.boss&&!this.left&&this.b.s!=='held'){this.b.s='held';this.b.tr=[];this.aim=null;return}if(this.tut<2)(this.tut===1||!this.en.length)&&this.stage();const b=this.b;this.strikes++;
+  launch(){if(this.tut===2)this.en=this.en.filter(e=>e.q===this.flip);if(this.tut===1)this.stage();if(!this.warm&&!this.boss&&!this.left&&this.b.s!=='held'){this.b.s='held';this.b.tr=[];this.aim=null;return}const b=this.b;this.strikes++;
     Object.assign(b,{s:'out',x:PX,y:PY,hx:0,hy:-1,d:0,i:0,t:0,due:0,n:0,re:false,used:false,set:null,aimed:!!this.aim,tr:[[PX,PY]],tw:null,far:false});this.groups={};
     const T=this.aim||this.auto();this.turn(T[0]);
     if(this.arm==='kite'){const D=far(T[0],T[1],PX,PY)||1;Object.assign(b,{loop:false,fly:this.air,to:[T[0],T[1]],hx:(T[0]-PX)/D,hy:(T[1]-PY)/D});this.aim=null;return}
@@ -88,24 +98,26 @@ class Sim{
   turn(x){if(Math.abs(x-PX)>16)this.side=x>PX?1:-1}
   // --- one thumb: press, slide to aim, let go to strike. The feather also follows the thumb while it is out.
   press(){this.hold=true;this.aim=null;this.b.set=null}
-  slide(dx,dy){if(!this.hold)return;if(Math.hypot(dx,dy)<CFG.dead){this.aim=null;return}
+  slide(dx,dy){if(!this.hold||this.tut===3)return;if(Math.hypot(dx,dy)<CFG.dead){this.aim=null;return}
     const near=this.arm==='kite'?90:CFG.near;let x=lim(PX+dx,20,W-20),y=lim(PY+dy,this.top+24,PY-60);const D=Math.hypot(x-PX,y-PY);
     if(D<near){const k=near/D;x=lim(PX+(x-PX)*k,20,W-20);y=Math.min(y,PY-Math.sqrt(Math.max(0,near**2-(x-PX)**2)))}this.aim=[x,y];this.turn(x)}
   cancel(){this.hold=false;this.aim=null}
   release(lag=0){if(!this.hold||this.dead||this.shop)return;this.hold=false;const b=this.b;
-    if(b.s==='held'){this.launch();this.ev.push(['throw']);return}
+    if(b.s==='held'){if(this.tut===0&&!this.aim){this.ev.push(['nudge']);return}this.launch();this.ev.push(['throw']);return}
+    if(this.tut===0){this.aim=null;return}
     if(b.s==='out'&&this.arm==='kite'){this.aim=null;return}
     const e=this.eta-lag,back=b.s==='back';if(back&&e<.8)this.taps.push(e);
+    if(this.warm&&(!back||e>this.win('good'))){this.aim=null;if(back&&e<.8)this.ev.push(['early']);return}
     // Early: the loop is set and flies by itself on arrival, at the price of some speed. Never a miss.
     if(!back||e>this.win('good')){if(back&&e<CFG.soft)b.used=true;if(this.aim||back&&e<CFG.soft){b.set={T:this.aim};this.ev.push(['set'])}this.aim=null;return}
-    const p=e<=this.win('perfect')&&!b.used;this.par++;this.smash();if(p){this.tier=Math.min(CFG.cap,this.tier+1);this.best=Math.max(this.best,this.tier)}
-    if(this.tut===0&&this.par>=2)this.advance();this.home();if(this.shop||this.won)return;this.launch();this.ev.push([p?'perfect':'good'])}
+    const p=e<=this.win('perfect')&&!b.used;this.par++;this.smash();if(p){this.tier=Math.min(this.warm?2:CFG.cap,this.tier+1);this.best=Math.max(this.best,this.tier)}
+    if(this.tut===1&&(++this.wins>4||++this.skill>=3))this.advance();this.home();if(this.shop||this.won)return;this.launch();this.ev.push([p?'perfect':'good'])}
   // what happens at your feet when it lands and you deal with it
   smash(){const h=this.en.filter(e=>e.hk);if(!h.length)return;this.b.n=0;this.b.x=PX;this.b.y=PY;for(const e of h){e.x=PX+(e.x-PX)*.5;e.y=PY-30;this.kill(e,'smash')}this.ev.push(['smash',h.length])}
   home(){this.wrap();if(this.arm==='bell'&&this.grade>2){for(const e of[...this.en])if(e.k!=='koi'&&far(e.x,e.y,PX,PY)<190+e.r)this.kill(e,'bell');this.ev.push(['burst',PX,PY,190])}}
   // A missed return never costs a life: it knocks the pot across the field, to be looped back up before it dries.
   spill(late){const b=this.b;b.s='held';this.tier=0;this.wrap();for(const e of this.en)if(e.hk){e.hk=false;e.x=lim(PX+(this.r()-.5)*230,24,W-24);e.y=400+this.r()*40;e.stun=1.2}
-    if(late)this.taps.push(-b.due);this.cancel();if(this.warm){this.ev.push(['bonk',late]);return}this.scatter(late)}
+    if(late)this.taps.push(-b.due);this.cancel();if(this.warm){this.wins++;this.skill=Math.max(0,this.skill-1);this.ev.push(['bonk',late]);return}this.scatter(late)}
   scatter(late,by){if(this.boss?.st==='die')return;const n=this.pot,save=Math.floor(n*CFG.keep),k=n<4?0:Math.min(9,4+Math.floor(n/60));this.pot=0;this.lost+=k?n-save:n;
     for(let i=0;i<k;i++){const v=Math.floor(save/k)+(i<save%k?1:0);this.drops.push({x:40+(W-80)*((i+.2+this.r()*.6)/k),y:Math.max(this.top+110,95)+this.r()*270,v,l:CFG.dry+this.r()*1.5})}this.ev.push(['spill',n,k,late,by])}
   back(k=1){const b=this.b,D=far(b.x,b.y,PX,PY),c=(70+D*.22)*k,cx=v=>lim(v,16,W-16);
@@ -114,8 +126,8 @@ class Sim{
     // A known curve means the ring can show the exact arrival time, and never less than minBack of warning.
     Object.assign(b,{s:'back',path:pts,L,d:0,i:0,due:0,loop:false,rv:L/this.arrive(Math.max(CFG.minBack,L/this.vb))});this.ev.push(['turn'])}
   // The page plugs the music clock in here so returns land on the beat (at most half a grid step of nudge).
-  arrive(d){return this.sync?Math.max(CFG.minBack*.9,this.sync(d,this.tier)):d}
-  grab(){const b=this.b;this.smash();this.home();if(this.shop||this.won)return;const n=this.pot;b.s='held';b.x=PX;b.y=PY;this.tier=this.arm==='boom'&&this.grade>1?this.tier>>1:0;this.pot=0;this.earn(n);if(n){this.banks++;this.bigBank=Math.max(this.bigBank,n);if(n>=20&&!this.warm){const d=Math.min(110,24+Math.sqrt(n)*4.5);for(const e of this.en)if(e.k!=='koi')e.shove=d;if(this.boss&&this.boss.k!=='mother'&&['walk','shell'].includes(this.boss.st))this.boss.y=Math.max(this.perch-48,this.boss.y-d*.3);this.ev.push(['shove',d])}}this.ev.push(['catch',n]);if(this.tut===2&&n)this.advance()}
+  arrive(d){return this.sync&&!this.warm?Math.max(CFG.minBack*.9,this.sync(d,this.tier)):d}
+  grab(){const b=this.b;this.smash();this.home();if(this.shop||this.won)return;const n=this.pot;b.s='held';b.x=PX;b.y=PY;this.tier=this.arm==='boom'&&this.grade>1?this.tier>>1:0;this.pot=0;this.earn(n);if(n){this.banks++;this.bigBank=Math.max(this.bigBank,n);if(n>=20&&!this.warm){const d=Math.min(110,24+Math.sqrt(n)*4.5);for(const e of this.en)if(e.k!=='koi')e.shove=d;if(this.boss&&this.boss.k!=='mother'&&['walk','shell'].includes(this.boss.st))this.boss.y=Math.max(this.perch-48,this.boss.y-d*.3);this.ev.push(['shove',d])}}this.ev.push(['catch',n]);if(this.tut===3&&n)this.advance()}
   // Banking buys breath as well as coins: the bigger the pot, the further it throws the crowd back.
   // Coins are spent; the score is everything ever earned, so buying never costs you your record.
   earn(n){this.score+=n;this.coins+=n}
@@ -151,7 +163,7 @@ class Sim{
     if(e.k==='koi'){pts=Math.max(10*(this.tier+1),Math.round(this.pot*.3));if(this.place===1){this.anger++;this.ev.push(['anger',this.anger])}}this.pot+=pts;this.ev.push(['kill',e.x,e.y,pts,b.n,e.k,b.hx,b.hy,why]);
     if(e.g){const c=this.groups[e.g]=(this.groups[e.g]||0)+1;if(c===e.gn&&c>4){const x=c*(this.tier+2);this.pot+=x;this.ev.push(['sweep',e.x,e.y,x])}}
     if(this.arm==='kite'&&this.grade>2&&b.s==='out')b.fly=Math.min(this.air,b.fly+.09);
-    if(this.tut===1&&b.aimed&&b.n>=3)this.advance()}
+    if(this.tut===2&&b.aimed&&b.n===2&&(++this.wins>4||++this.skill>=2))this.advance()}
   fell(s,dir){for(const{s:o,dir:d}of this.topple(s,dir,[])){o.st='fall';o.dir=d;o.t=.34+Math.abs(o.x-s.x)*.0016;o.h=o.t;o.n=0}this.ev.push(['fell',s.x,s.y,dir])}
   ring(q){q.t=7;this.frz=2;if(this.boss?.k==='crab')this.knock(1.5);for(const e of this.en)e.stun=Math.max(e.stun,2);this.ev.push(['ring',q.x,q.y])}
   touch(x,y,w){ // everything one flying edge can meet at a point; returns true if the flight was interrupted
@@ -223,12 +235,12 @@ class Sim{
       e.x=lim(e.x+this.drift(e)*dt,14,W-14);e.y+=e.v*dt;if(e.k==='squid'&&e.y>60){e.a-=dt;if(e.a<=0){e.a=5.5;this.blind=CFG.blind;this.ev.push(['spit',e.x,e.y])}}
       if(e.y>LINE){this.en.splice(this.en.indexOf(e),1);this.hurt('line');if(this.dead)return}}
     for(const d of[...this.drops])if((d.l-=dt)<=0){this.drops.splice(this.drops.indexOf(d),1);this.lost+=d.v;this.ev.push(['dry',d.x,d.y])}
-    const b=this.b;if(b.s==='held')return;b.t+=dt;
+    const b=this.b;if(b.s==='held'){if(this.tut===3&&(b.t+=dt)>1)this.launch();return}b.t+=dt;
     if(b.s!=='stuck')for(const d of[...this.drops])if(far(d.x,d.y,b.x,b.y)<this.R+22){this.drops.splice(this.drops.indexOf(d),1);this.pot+=d.v;this.ev.push(['gather',d.x,d.y,d.v,this.drops.length])}
     if(b.s==='stuck'){b.due-=dt;if(b.due<=0){b.due=0;if(b.by&&this.en.includes(b.by))this.kill(b.by);const D=far(PX,PY,b.x,b.y)||1;b.hx=(PX-b.x)/D;b.hy=(PY-b.y)/D;this.ev.push(['fling',b.x,b.y]);this.back(0)}return}
     if(b.s==='out'&&!b.loop)this.fly(dt);
     else if(b.s==='out'){b.d+=b.ov*dt;this.along(b,b.path);if(b.d>=b.La){b.s='back';b.rv=b.Lr/this.arrive(b.Lr/b.rv);this.ev.push(['turn']);this.apex()}}
-    else{b.d+=b.rv*dt;if(b.d>=b.L){if(b.due===0)b.due=(b.d-b.L)/b.rv;else b.due+=dt;b.d=b.L;b.x=PX;b.y=PY;if(b.set){const T=b.set.T;this.smash();this.home();if(this.shop||this.won)return;this.tier=Math.max(0,this.tier-CFG.slip);this.aim=T;this.launch();this.ev.push(['soft']);return}
+    else{b.d+=b.rv*dt;if(b.d>=b.L){if(this.tut===0){Object.assign(b,{s:'held',x:PX,y:PY});if(!this.en.length||++this.wins>(this.en.length<3?3:5))this.advance();return}if(b.due===0)b.due=(b.d-b.L)/b.rv;else b.due+=dt;b.d=b.L;b.x=PX;b.y=PY;if(b.set){const T=b.set.T;this.smash();this.home();if(this.shop||this.won)return;this.tier=Math.max(0,this.tier-CFG.slip);this.aim=T;this.launch();this.ev.push(['soft']);return}
         if(this.hold&&!this.aim&&b.due>.05){this.grab();return}if(b.due>this.win('late'))this.spill(this.hold&&!!this.aim);return}
       this.along(b,b.path)}
     const l=b.tr[b.tr.length-1];if(!l||far(l[0],l[1],b.x,b.y)>7)b.tr.push([b.x,b.y]);
@@ -236,11 +248,11 @@ class Sim{
     // what the hook has caught trails behind it in a bunch
     let hn=0;for(const e of[...this.en])if(e.hk){const q=b.tr[Math.max(0,b.tr.length-2-(hn>>1))]||[b.x,b.y],a=hn*2.4;e.x=lerp(e.x,q[0]+Math.cos(a)*13,Math.min(1,dt*16));e.y=lerp(e.y,q[1]+Math.sin(a)*13,Math.min(1,dt*16));hn++;
       if(this.grade>2)for(const o of this.en)if(!o.hk&&o.k!=='koi'&&far(o.x,o.y,e.x,e.y)<o.r+e.r){o.hk=true;b.n++;this.ev.push(['hooked',o.x,o.y,b.n])}}
-    // lesson: targets return in time to be aimed at, and this flight can no longer touch them
-    if(this.tut===1){if(!b.re&&b.s==='back'&&this.eta<.95){b.re=true;this.stage()}if(b.re)return}
+    // lesson: the next ones to aim at step out on the other side as it turns for home
+    if(this.tut===2&&!b.re&&b.s==='back'){b.re=true;this.stage()}
     this.touch(b.x,b.y,b)}
   // The feather: leans towards the thumb, never stops, and heads home when its breath runs out.
   fly(dt){const b=this.b;if(this.hold&&this.aim)b.to=[...this.aim];const D=far(b.to[0],b.to[1],b.x,b.y),want=Math.atan2(b.to[1]-b.y,b.to[0]-b.x),a=Math.atan2(b.hy,b.hx);let d=want-a;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;const m=(D<30?3:8.5)*(1+this.tier*.06)*dt,n=a+lim(d,-m,m),v=this.v*.82;
     b.hx=Math.cos(n);b.hy=Math.sin(n);b.x=lim(b.x+b.hx*v*dt+this.bend(b.y)*dt*1.5,16,W-16);b.y=lim(b.y+b.hy*v*dt,this.top+14,PY-20);b.fly-=dt;if(b.fly<=0)this.back()}
 }
-if(typeof module!=='undefined')module.exports={Sim,CFG,WEAPONS,STAGES,PLACES,GIANTS,W,PX,PY,RAD,LINE,LIVES};
+if(typeof module!=='undefined')module.exports={Sim,TAUGHT,CFG,WEAPONS,STAGES,PLACES,GIANTS,W,PX,PY,RAD,LINE,LIVES};
