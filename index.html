@@ -252,7 +252,7 @@ class Sim{
     if(b.s==='out'&&!b.loop)this.fly(dt);
     else if(b.s==='out'){b.d+=b.ov*dt;this.along(b,b.path);if(b.d>=b.La){b.s='back';b.rv=b.Lr/this.arrive(b.Lr/b.rv);this.ev.push(['turn']);this.apex()}}
     else{b.d+=b.rv*dt;if(b.d>=b.L){if(this.tut===0){Object.assign(b,{s:'held',x:PX,y:PY});if(!this.en.length||++this.wins>(this.en.length<3?3:5))this.advance();return}if(b.due===0)b.due=(b.d-b.L)/b.rv;else b.due+=dt;b.d=b.L;b.x=PX;b.y=PY;if(b.set){const T=b.set.T;this.smash();this.home();if(this.shop||this.won)return;this.tier=Math.max(0,this.tier-CFG.slip);this.aim=T;this.launch();this.ev.push(['soft']);return}
-        if(this.hold&&!this.aim&&b.due>.05){this.grab();return}if(b.due>this.win('late'))this.spill(this.hold&&!!this.aim);return}
+        if(this.hold&&!this.aim&&b.due>.05&&(!this.warm||this.tut===3)){this.grab();return}if(b.due>this.win('late'))this.spill(this.hold&&(!!this.aim||this.warm));return}
       this.along(b,b.path)}
     const l=b.tr[b.tr.length-1];if(!l||far(l[0],l[1],b.x,b.y)>7)b.tr.push([b.x,b.y]);
     if(b.tw){const w=b.tw;w.d=b.d/b.L*w.L;this.along(w,w.path);this.touch(w.x,w.y,w)}

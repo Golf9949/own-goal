@@ -1,6 +1,6 @@
 #!/bin/sh
 # Inlines sim, music and game into one self-contained page: ../index.html
-cd "$(dirname "$0")" && node check-names.js && node check-score.js && { cat <<'H'
+cd "$(dirname "$0")" && node check-names.js && node check-score.js && node check-lesson.js && { cat <<'H'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Own Goal</title>

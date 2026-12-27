@@ -22,7 +22,7 @@ Ten stages, about six minutes: three places of two crowds and a giant, then the 
 Written for someone who knows nothing. Four beats, one new thing each: aim with it in hand (no timing), strike it as it lands, do both, catch it. Coins, lives and speed stay hidden until they matter.
 - Time stops at the exact moment something is asked, first time only. Then it slows, then it runs true. A miss brings one step of help back.
 - A ghost thumb shows the gesture; the word that matters appears by the player, not at the top.
-- Nobody can get stuck: misses count towards moving on. Tested with four scripted newcomers (follows, mashes, wanders, 0.7 s slow to everything), not yet with people.
+- Misses count towards moving on, so trying is always enough. Someone who only taps will wait at the first "Press and hold" until they hold, or skip. Tested with scripted newcomers (reacting 0.25 to 1 s late, mashing, wandering), not yet with people.
 - The old lesson began with timing, before the player knew what they were aiming at or why.
 - Lives and the line are explained in the first level, where they become real.
 
